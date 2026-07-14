@@ -1,40 +1,133 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YouTube Chat Viewer</title>
-    <link rel="stylesheet" href="style.css">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>YouTube Chat Viewer</title>
+
+<link rel="stylesheet" href="style.css">
+
 </head>
+
 <body>
 
 <header>
-    <h1>YouTube Chat Viewer</h1>
+
+<h1>YouTube Chat Viewer</h1>
+
+<p class="subtitle">
+yt-dlp JSON Viewer
+</p>
+
 </header>
 
 <main>
 
+<section id="uploadArea">
+
 <div id="dropArea">
-    <p>JSONファイルをここへドラッグ＆ドロップ</p>
-    <p>または</p>
 
-    <input
-        type="file"
-        id="fileInput"
-        accept=".json">
+<h2>JSONを読み込む</h2>
+
+<p>
+yt-dlpで取得したJSONLファイルを
+ドラッグ＆ドロップ
+</p>
+
+<p>または</p>
+
+<input
+type="file"
+id="fileInput"
+accept=".json">
+
 </div>
 
-<div id="summary">
-    ファイル未選択
+</section>
+
+<section id="summary">
+
+<div class="summaryItem">
+
+<div class="label">
+チャット
 </div>
 
-<div id="chatList">
+<div id="chatCount">
+0
+</div>
 
 </div>
+
+<div class="summaryItem">
+
+<div class="label">
+参加人数
+</div>
+
+<div id="userCount">
+0
+</div>
+
+</div>
+
+</section>
+
+<section id="toolbar">
+
+<input
+type="text"
+id="searchBox"
+placeholder="名前・コメント検索">
+
+<select id="typeFilter">
+
+<option value="all">
+すべて
+</option>
+
+<option value="chat">
+通常チャット
+</option>
+
+<option value="superchat">
+スーパーチャット
+</option>
+
+<option value="membership">
+メンバー加入
+</option>
+
+<option value="gift">
+メンバーギフト
+</option>
+
+</select>
+
+</section>
+
+<section id="chatList">
+
+<div class="empty">
+
+JSONを読み込んでください
+
+</div>
+
+</section>
 
 </main>
 
+<footer>
+
+Version 0.1
+
+</footer>
+
 <script src="parser.js"></script>
+<script src="renderer.js"></script>
 <script src="app.js"></script>
 
 </body>

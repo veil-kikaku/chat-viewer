@@ -1,29 +1,43 @@
+// ==========================
+// parser.js
+// yt-dlp JSONL Parser
+// ==========================
+
 function parseChat(text){
 
     const chats=[];
 
     const lines=text
         .split(/\r?\n/)
-        .filter(v=>v.trim());
+        .filter(line=>line.trim()!=="");
 
     for(const line of lines){
 
-        const json=JSON.parse(line);
+        let json;
+
+        try{
+
+            json=JSON.parse(line);
+
+        }catch{
+
+            continue;
+
+        }
 
         const replay=json.replayChatItemAction;
 
         if(!replay) continue;
 
-        for(const action of replay.actions){
+        const actions=replay.actions||[];
 
-            if(action.addChatItemAction){
+        for(const action of actions){
 
-                const item=
-                action.addChatItemAction.item;
+            if(!action.addChatItemAction) continue;
 
-                parseRenderer(item,chats);
+            const item=action.addChatItemAction.item;
 
-            }
+            parseRenderer(item,chats);
 
         }
 
@@ -33,84 +47,173 @@ function parseChat(text){
 
 }
 
+// ==========================
+// Renderer判定
+// ==========================
+
 function parseRenderer(item,chats){
 
     if(item.liveChatTextMessageRenderer){
 
-        chats.push(parseText(
-            item.liveChatTextMessageRenderer
-        ));
+        chats.push(
+            parseText(
+                item.liveChatTextMessageRenderer
+            )
+        );
+
         return;
 
     }
 
     if(item.liveChatPaidMessageRenderer){
 
-        chats.push(parseSuperChat(
-            item.liveChatPaidMessageRenderer
-        ));
+        chats.push(
+            parseSuperChat(
+                item.liveChatPaidMessageRenderer
+            )
+        );
+
         return;
 
     }
 
     if(item.liveChatMembershipItemRenderer){
 
-        chats.push(parseMembership(
-            item.liveChatMembershipItemRenderer
-        ));
+        chats.push(
+            parseMembership(
+                item.liveChatMembershipItemRenderer
+            )
+        );
+
         return;
 
     }
 
     if(item.liveChatSponsorshipsGiftPurchaseAnnouncementRenderer){
 
-        chats.push(parseGiftPurchase(
-            item.liveChatSponsorshipsGiftPurchaseAnnouncementRenderer
-        ));
-        return;
+        chats.push(
+            parseGiftPurchase(
+                item.liveChatSponsorshipsGiftPurchaseAnnouncementRenderer
+            )
+        );
 
-    }
-
-    if(item.liveChatSponsorshipsGiftRedemptionAnnouncementRenderer){
-
-        chats.push(parseGiftReceive(
-            item.liveChatSponsorshipsGiftRedemptionAnnouncementRenderer
-        ));
         return;
 
     }
 
 }
 
-function parseText(renderer){
+// ==========================
+// 通常チャット
+// ==========================
+
+function parseText(r){
 
     return{
 
         type:"chat",
 
-        author:
-        renderer.authorName?.simpleText ?? "",
+        author:r.authorName?.simpleText ?? "",
 
-        icon:
-        renderer.authorPhoto
-        ?.thumbnails?.at(-1)?.url ?? "",
+        icon:getThumbnail(r.authorPhoto),
 
-        message:
-        parseRuns(renderer.message),
+        badges:getBadges(r.authorBadges),
 
-        time:
-        renderer.timestampText?.simpleText ?? "",
+        message:parseRuns(r.message),
 
-        badges:
-        renderer.authorBadges ?? []
+        time:r.timestampText?.simpleText ?? ""
 
     };
 
 }
 
+// ==========================
+// スーパーチャット
+// ==========================
+
+function parseSuperChat(r){
+
+    return{
+
+        type:"superchat",
+
+        author:r.authorName?.simpleText ?? "",
+
+        icon:getThumbnail(r.authorPhoto),
+
+        badges:getBadges(r.authorBadges),
+
+        message:parseRuns(r.message),
+
+        amount:r.purchaseAmountText?.simpleText ?? "",
+
+        time:r.timestampText?.simpleText ?? ""
+
+    };
+
+}
+
+// ==========================
+// メンバー加入
+// ==========================
+
+function parseMembership(r){
+
+    return{
+
+        type:"membership",
+
+        author:r.authorName?.simpleText ?? "",
+
+        icon:getThumbnail(r.authorPhoto),
+
+        badges:getBadges(r.authorBadges),
+
+        message:parseRuns(r.message),
+
+        header:r.headerSubtext?.simpleText ?? "",
+
+        time:r.timestampText?.simpleText ?? ""
+
+    };
+
+}
+
+// ==========================
+// ギフト購入
+// ==========================
+
+function parseGiftPurchase(r){
+
+    return{
+
+        type:"gift",
+
+        author:r.authorName?.simpleText ?? "",
+
+        icon:getThumbnail(r.authorPhoto),
+
+        badges:getBadges(r.authorBadges),
+
+        message:getRunsText(r.primaryText),
+
+        header:r.header?.simpleText ?? "",
+
+        time:r.timestampText?.simpleText ?? ""
+
+    };
+
+}
+
+// ==========================
+// Runs
+// ==========================
+
 function parseRuns(message){
 
     if(!message) return "";
+
+    if(!message.runs) return "";
 
     let html="";
 
@@ -124,19 +227,22 @@ function parseRuns(message){
 
         if(run.emoji){
 
-            const img=
-            run.emoji.image
-            ?.thumbnails
-            ?.at(-1);
+            const thumb=getThumbnail(
+                run.emoji.image
+            );
 
-            if(img){
+            if(thumb){
 
                 html+=`
 <img
 class="emoji"
-src="${img.url}"
+src="${thumb}"
 title="${run.emoji.shortcuts?.[0]??""}">
 `;
+
+            }else{
+
+                html+="😀";
 
             }
 
@@ -148,122 +254,66 @@ title="${run.emoji.shortcuts?.[0]??""}">
 
 }
 
-function escapeHTML(str){
+// ==========================
+// Utility
+// ==========================
 
-    return str
-        .replaceAll("&","&amp;")
-        .replaceAll("<","&lt;")
-        .replaceAll(">","&gt;");
-}
+function getRunsText(obj){
 
-function parseSuperChat(r){
+    if(!obj) return "";
 
-    return{
+    if(!obj.runs) return "";
 
-        type:"superchat",
-
-        author:r.authorName?.simpleText ?? "",
-
-        icon:r.authorPhoto?.thumbnails?.at(-1)?.url ?? "",
-
-        message:parseRuns(r.message),
-
-        amount:r.purchaseAmountText?.simpleText ?? "",
-
-        color:r.bodyBackgroundColor,
-
-        time:r.timestampText?.simpleText ?? "",
-
-        badges:r.authorBadges ?? []
-
-    };
+    return obj.runs
+        .map(r=>r.text??"")
+        .join("");
 
 }
 
-function parseMembership(r){
+function getThumbnail(photo){
 
-    return{
+    if(!photo) return "";
 
-        type:"membership",
+    const list=photo.thumbnails;
 
-        author:r.authorName?.simpleText ?? "",
+    if(!list || list.length===0)
+        return "";
 
-        icon:r.authorPhoto?.thumbnails?.at(-1)?.url ?? "",
-
-        header:r.headerSubtext?.simpleText ?? "",
-
-        message:parseRuns(r.message),
-
-        time:r.timestampText?.simpleText ?? "",
-
-        badges:r.authorBadges ?? []
-
-    };
+    return list[list.length-1].url;
 
 }
 
-function parseGiftPurchase(r){
+function getBadges(badges){
 
-    return{
+    if(!badges) return [];
 
-        type:"gift",
+    return badges.map(badge=>{
 
-        author:r.authorName?.simpleText ?? "",
+        return{
 
-        icon:r.authorPhoto?.thumbnails?.at(-1)?.url ?? "",
+            icon:getThumbnail(
 
-        header:r.header?.simpleText ?? "",
+                badge.liveChatAuthorBadgeRenderer
+                ?.customThumbnail
 
-        message:r.primaryText?.runs?.map(v=>v.text).join("") ?? "",
+            ),
 
-        time:r.timestampText?.simpleText ?? ""
+            tooltip:
 
-    };
+                badge.liveChatAuthorBadgeRenderer
+                ?.tooltip ?? ""
 
-}
+        };
 
-function parseGiftReceive(r){
-
-    return{
-
-        type:"giftReceive",
-
-        author:r.authorName?.simpleText ?? "",
-
-        icon:r.authorPhoto?.thumbnails?.at(-1)?.url ?? "",
-
-        message:r.message?.runs?.map(v=>v.text).join("") ?? "",
-
-        time:r.timestampText?.simpleText ?? ""
-
-    };
+    });
 
 }
 
-.chat.superchat{
+function escapeHTML(text){
 
-    background:#00b8d4;
-    color:white;
-
-}
-
-.chat.membership{
-
-    background:#2e7d32;
-    color:white;
-
-}
-
-.chat.gift{
-
-    background:#7b1fa2;
-    color:white;
-
-}
-
-.chat.giftReceive{
-
-    background:#8e24aa;
-    color:white;
+    return text
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;");
 
 }

@@ -1,143 +1,190 @@
-const fileInput=document.getElementById("fileInput");
-const dropArea=document.getElementById("dropArea");
+// ==========================
+// YouTube Chat Viewer
+// app.js
+// ==========================
 
-fileInput.addEventListener("change",loadFile);
+let chats = [];
 
-dropArea.addEventListener("dragover",e=>{
+// --------------------------
+// Elements
+// --------------------------
+
+const fileInput = document.getElementById("fileInput");
+const dropArea = document.getElementById("dropArea");
+
+const chatCount = document.getElementById("chatCount");
+const userCount = document.getElementById("userCount");
+
+const searchBox = document.getElementById("searchBox");
+const typeFilter = document.getElementById("typeFilter");
+
+// --------------------------
+// File Input
+// --------------------------
+
+fileInput.addEventListener("change", e => {
+
+    const file = e.target.files[0];
+
+    if(file){
+
+        loadFile(file);
+
+    }
+
+});
+
+// --------------------------
+// Drag & Drop
+// --------------------------
+
+dropArea.addEventListener("dragover", e=>{
+
     e.preventDefault();
+
     dropArea.classList.add("drag");
+
 });
 
-dropArea.addEventListener("dragleave",()=>{
+dropArea.addEventListener("dragleave", ()=>{
+
     dropArea.classList.remove("drag");
+
 });
 
-dropArea.addEventListener("drop",e=>{
+dropArea.addEventListener("drop", e=>{
 
     e.preventDefault();
 
     dropArea.classList.remove("drag");
 
-    const file=e.dataTransfer.files[0];
+    const file = e.dataTransfer.files[0];
 
-    readFile(file);
+    if(file){
+
+        loadFile(file);
+
+    }
 
 });
 
-async function loadFile(){
+// --------------------------
+// Load File
+// --------------------------
 
-    const file=fileInput.files[0];
+async function loadFile(file){
 
-    readFile(file);
+    try{
 
-}
+        const text = await file.text();
 
-async function readFile(file){
+        chats = parseChat(text);
 
-    if(!file) return;
+        updateSummary();
 
-    const text=await file.text();
+        render();
 
-    const json=JSON.parse(text);
+    }
+    catch(err){
 
-    const chats=parseChat(json);
+        console.error(err);
 
-    document.getElementById("summary").textContent=
-        `チャット数 ${chats.length}`;
-
-    renderChats(chats);
-
-}
-
-function renderChats(chats){
-
-    const list=document.getElementById("chatList");
-
-    list.innerHTML="";
-
-    for(const chat of chats){
-
-        const div=document.createElement("div");
-
-        div.className="chat";
-
-        div.innerHTML=`
-
-<img
-class="icon"
-src="${chat.icon}"
-loading="lazy">
-
-<div class="content">
-
-<div class="header">
-
-${chat.amount
-?`<span class="amount">${chat.amount}</span>`
-:""}
-
-<span class="author">
-${chat.author}
-</span>
-
-<span class="badges">
-${renderBadges(chat.badges)}
-</span>
-
-<span class="time">
-${chat.time}
-</span>
-
-</div>
-
-<div class="message">
-
-${chat.header
-?`<div class="membershipHeader">
-${chat.header}
-</div>`
-:""}
-
-${chat.message}
-
-</div>
-
-</div>
-
-`;
-
-        list.appendChild(div);
+        alert("JSONの読み込みに失敗しました");
 
     }
 
 }
 
-function renderBadges(badges){
+// --------------------------
+// Summary
+// --------------------------
 
-    if(!badges) return "";
+function updateSummary(){
 
-    let html="";
+    chatCount.textContent = chats.length;
 
-    for(const badge of badges){
+    const users = new Set();
 
-        const thumb=
-        badge.liveChatAuthorBadgeRenderer
-        ?.customThumbnail
-        ?.thumbnails
-        ?.at(-1);
+    chats.forEach(chat=>{
 
-        if(!thumb) continue;
+        if(chat.author){
 
-        html+=`
-<img
-class="badge"
-src="${thumb.url}">
-`;
+            users.add(chat.author);
 
-    }
+        }
 
-    return html;
+    });
+
+    userCount.textContent = users.size;
 
 }
 
-div.className=`chat ${chat.type}`;
+// --------------------------
+// Render
+// --------------------------
+
+function render(){
+
+    const keyword =
+        searchBox.value.toLowerCase();
+
+    const type =
+        typeFilter.value;
+
+    const filtered = chats.filter(chat=>{
+
+        if(type !== "all" &&
+           chat.type !== type){
+
+            return false;
+
+        }
+
+        if(keyword===""){
+
+            return true;
+
+        }
+
+        const author =
+            (chat.author || "")
+            .toLowerCase();
+
+        const message =
+            stripHTML(chat.message || "")
+            .toLowerCase();
+
+        return (
+            author.includes(keyword)
+            ||
+            message.includes(keyword)
+        );
+
+    });
+
+    renderChats(filtered);
+
+}
+
+// --------------------------
+// Events
+// --------------------------
+
+searchBox.addEventListener("input",render);
+
+typeFilter.addEventListener("change",render);
+
+// --------------------------
+// Utils
+// --------------------------
+
+function stripHTML(html){
+
+    const div =
+        document.createElement("div");
+
+    div.innerHTML = html;
+
+    return div.textContent || "";
+
+}
